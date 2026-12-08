@@ -97,6 +97,14 @@
         "scope": "folders:*"
       },
       {
+        "action": "library.panels:read",
+        "scope": "library.panels:*"
+      },
+      {
+        "action": "library.panels:read",
+        "scope": "library.panels:uid:*"
+      },
+      {
         "action": "folders:read",
         "scope": "folders:*"
       },

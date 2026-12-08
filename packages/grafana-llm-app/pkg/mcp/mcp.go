@@ -127,6 +127,26 @@ func (s Settings) isToolsetEnabled(toolset Toolset) bool {
 	return s.IsToolsetEnabled(toolset)
 }
 
+// policy selects the mcp-grafana tool categories for the enabled toolsets. The
+// plugin has no read-only mode, so write tools are always registered.
+func (s Settings) policy() tools.Policy {
+	// render_grafana_app is the MCP Apps viewer that mcp-grafana adds on its
+	// own when rendering and a query toolset are both enabled. Keep it off so
+	// the plugin exposes the same tools as before.
+	p := tools.Policy{Deny: []string{"render_grafana_app"}}
+	for _, ts := range AllToolsets() {
+		if !s.isToolsetEnabled(ts) {
+			continue
+		}
+		// Incident and asserts toolsets require Grafana Cloud.
+		if !s.IsGrafanaCloud && (ts == ToolsetIncident || ts == ToolsetAsserts) {
+			continue
+		}
+		p.Categories = append(p.Categories, string(ts))
+	}
+	return p
+}
+
 // MCP represents the complete MCP (Model Context Protocol) infrastructure for Grafana.
 // It manages both the core MCP server and the Grafana Live server for handling
 // real-time communication with MCP clients.
@@ -152,113 +172,9 @@ type MCP struct {
 func New(settings Settings, pluginVersion string) (*MCP, error) {
 	log.DefaultLogger.Debug("Initializing MCP server")
 	srv := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "grafana-llm-app", Version: pluginVersion}, nil)
-	// The plugin has no read-only mode: every write-capable toolset registers
-	// its write tools. AddAlertingTools takes a per-tool predicate instead of a
-	// single flag, so answer yes for every tool name.
-	writeEnabled := func(string) bool { return true }
-	if settings.isToolsetEnabled(ToolsetSearch) {
-		tools.AddSearchTools(srv)
-	}
+	tools.Resolve(settings.policy()).Register(srv)
 	if settings.isToolsetEnabled(ToolsetDatasource) {
-		tools.AddDatasourceTools(srv, true)
 		resources.Register(srv, resources.Datasources)
-	}
-	// Incident and asserts toolsets require Grafana Cloud.
-	if settings.IsGrafanaCloud && settings.isToolsetEnabled(ToolsetIncident) {
-		tools.AddIncidentTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetPrometheus) {
-		tools.AddPrometheusTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetLoki) {
-		tools.AddLokiTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetElasticsearch) {
-		tools.AddElasticsearchTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetQuickwit) {
-		tools.AddQuickwitTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetInfluxDB) {
-		tools.AddInfluxDBTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetAlerting) {
-		tools.AddAlertingTools(srv, writeEnabled)
-	}
-	if settings.isToolsetEnabled(ToolsetDashboard) {
-		tools.AddDashboardTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetFolder) {
-		tools.AddFolderTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetOnCall) {
-		tools.AddOnCallTools(srv, true)
-	}
-	if settings.IsGrafanaCloud && settings.isToolsetEnabled(ToolsetAsserts) {
-		tools.AddAssertsTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetAdmin) {
-		tools.AddAdminTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetPyroscope) {
-		tools.AddPyroscopeTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetNavigation) {
-		tools.AddNavigationTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetTempo) {
-		tools.AddTempoTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetAnnotations) {
-		tools.AddAnnotationTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetRendering) {
-		tools.AddRenderingTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetSnapshot) {
-		tools.AddSnapshotTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetCloudWatch) {
-		tools.AddCloudWatchTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetCloudLogging) {
-		tools.AddCloudLoggingTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetExamples) {
-		tools.AddExamplesTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetSQL) {
-		tools.AddSQLTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetRunPanelQuery) {
-		tools.AddRunPanelQueryTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetGraphite) {
-		tools.AddGraphiteTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetPlugin) {
-		tools.AddPluginTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetAPI) {
-		tools.AddAPITools(srv, true, true)
-	}
-	if settings.isToolsetEnabled(ToolsetConfig) {
-		tools.AddConfigTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetProvisioning) {
-		tools.AddProvisioningTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetAgento11y) {
-		tools.AddAgento11yTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetAssistant) {
-		tools.AddAssistantTools(srv, true)
-	}
-	if settings.isToolsetEnabled(ToolsetDocs) {
-		tools.AddDocsTools(srv)
-	}
-	if settings.isToolsetEnabled(ToolsetUser) {
-		tools.AddUserTools(srv)
 	}
 
 	acc, err := newAccessTokenClient(settings.AccessToken, settings.Tenant, settings.IsGrafanaCloud)
