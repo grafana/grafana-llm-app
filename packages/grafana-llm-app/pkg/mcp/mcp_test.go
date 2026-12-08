@@ -125,3 +125,13 @@ func TestNewGrafanaCloudGating(t *testing.T) {
 		})
 	}
 }
+
+// TestPolicyIsValid fails when mcp-grafana renames or drops a tool category or
+// the tool the policy denies. Resolve ignores unknown names, so without this a
+// rename would silently remove a whole toolset from the server.
+func TestPolicyIsValid(t *testing.T) {
+	s := Settings{IsGrafanaCloud: true, IsToolsetEnabled: func(Toolset) bool { return true }}
+	if err := s.policy().Validate(); err != nil {
+		t.Error(err)
+	}
+}
