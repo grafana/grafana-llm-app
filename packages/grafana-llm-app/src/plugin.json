@@ -113,9 +113,6 @@
         "scope": "folders:uid:general"
       },
       {
-        "action": "folders:create"
-      },
-      {
         "action": "folders:create",
         "scope": "folders:*"
       },
