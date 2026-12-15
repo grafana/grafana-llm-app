@@ -20,7 +20,7 @@ interface LLMProviderHealthDetails {
   // A map of model names to their health details.
   // The health check attempts to call the provider API with each
   // of the configured models and records the result of each call here.
-  models: Record<string, ModelHealthDetails>;
+  models: Record<string, ModelHealthDetails> | null;
 }
 
 interface ModelHealthDetails {
@@ -119,18 +119,26 @@ function ShowLLMProviderHealth({ provider }: { provider: LLMProviderHealthDetail
 
   const message = provider.ok ? 'LLM provider health check succeeded!' : 'LLM provider health check failed.';
   const severity = provider.ok ? 'success' : 'error';
+  const models = Object.entries(provider.models ?? {});
+  if (models.length === 0) {
+    return (
+      <Alert severity={severity} title={message}>
+        {provider.error}
+      </Alert>
+    );
+  }
 
   return (
     <Stack direction="column" width="100%">
       <Alert severity={severity} title={message}>
         <b>Models</b>
-        <div>
-          {Object.entries(provider.models).map(([model, details], i) => (
-            <li key={i}>
+        <ul>
+          {models.map(([model, details]) => (
+            <li key={model}>
               {model}: {details.ok ? 'OK' : `Error: ${details.error}`}
             </li>
           ))}
-        </div>
+        </ul>
       </Alert>
     </Stack>
   );
