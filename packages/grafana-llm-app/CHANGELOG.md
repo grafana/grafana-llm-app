@@ -1,5 +1,27 @@
 # Changelog
 
+#### 1.3.0
+
+##### New Features
+
+* Add `requestTimeoutSeconds` for LLM provider requests, including streaming. The default remains two minutes (#1066).
+* Upgrade to mcp-grafana v2.5.0, add toolsets and expose data sources as MCP resources. The `clickhouse` setting
+  still works as an alias for `sql`. Nine toolsets, including API and plugin management, are disabled by default
+  (#1065, #1094).
+* Expand the plugin service account permissions required by the bundled MCP tools, including library panel reads.
+  Remove the unscoped folder creation grant while retaining scoped grants (#1065, #1094, #1096).
+
+##### Bug Fixes
+
+* Preserve the Anthropic token limit when callers use `max_tokens` without `max_completion_tokens` (#1081).
+* Fix panics when the OpenAI API path is unset or only a default model is configured (#1074, #1075).
+* Show provider errors in the health check when no model results are returned (#1101).
+
+##### Maintenance
+
+* Update dependencies, including security fixes for `glob`, `hono`, `golang.org/x/crypto`, and `golang.org/x/net`
+  (#1056, #1068, #1067, #1055).
+
 #### 1.2.0
 
 ##### New Features
