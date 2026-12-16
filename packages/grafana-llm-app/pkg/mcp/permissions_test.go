@@ -179,6 +179,10 @@ func TestPermissionGateFailsClosed(t *testing.T) {
 		f := &fakeFetcher{err: errors.New("boom")}
 		h := newGatedHandler(t, newPermissionGate(gatedTools(), f.fetch))
 		assert.Empty(t, listTools(t, h, requestCtx("viewer", false)))
+		// MCP clients validate the result: tools must be an array, never null.
+		var res map[string]any
+		require.NoError(t, json.Unmarshal(rpc(t, h, requestCtx("viewer", false), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), &res))
+		assert.Equal(t, []any{}, res["tools"])
 		res := callTool(t, h, requestCtx("viewer", false), "read_dashboards")
 		assert.True(t, res.IsError)
 		assert.Contains(t, res.Text, "Could not check")

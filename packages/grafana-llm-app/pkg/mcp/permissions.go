@@ -174,7 +174,8 @@ func (g *permissionGate) filterToolsList(ctx context.Context, next mcpsdk.Method
 	login, actions, err := g.userActions(ctx)
 	if err != nil {
 		log.DefaultLogger.Warn("MCP permission check failed, listing no tools", "user", login, "err", err)
-		list.Tools = nil
+		// An empty list, not nil: the spec requires an array.
+		list.Tools = []*mcpsdk.Tool{}
 		return list, nil
 	}
 	list.Tools = slices.DeleteFunc(list.Tools, func(t *mcpsdk.Tool) bool {
