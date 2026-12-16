@@ -187,6 +187,16 @@ type MCPSettings struct {
 	// Nil (omitted) fields fall back to the plugin default for that toolset;
 	// see mcp.IsDefaultEnabled. Set to false to disable.
 	Toolsets MCPToolsets `json:"toolsets"`
+	// EnforceUserPermissions limits MCP tools to the signed-in user's own
+	// Grafana permissions when tools run with the plugin's service account
+	// (outside Grafana Cloud). Nil (omitted) means enabled.
+	EnforceUserPermissions *bool `json:"enforceUserPermissions"`
+}
+
+// UserPermissionsEnforced reports whether MCP tools are limited to the
+// signed-in user's permissions. It defaults to true.
+func (s MCPSettings) UserPermissionsEnforced() bool {
+	return s.EnforceUserPermissions == nil || *s.EnforceUserPermissions
 }
 
 // A nil pointer means the toolset uses its default (mcp.IsDefaultEnabled); a
