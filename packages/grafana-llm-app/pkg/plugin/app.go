@@ -109,6 +109,9 @@ func NewApp(ctx context.Context, appSettings backend.AppInstanceSettings) (insta
 			IsGrafanaCloud:      app.settings.EnableGrafanaManagedLLM,
 			Tenant:              app.settings.Tenant,
 			IsToolsetEnabled:    app.settings.MCP.Toolsets.IsEnabled,
+			// Grafana Cloud uses on-behalf-of auth, where Grafana checks the
+			// user's permissions itself, so the gate only acts on SA-token requests.
+			EnforceUserPermissions: app.settings.MCP.UserPermissionsEnforced(),
 		}
 		app.mcpServer, err = mcp.New(mcpSettings, PluginVersion)
 		if err != nil {

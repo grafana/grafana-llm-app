@@ -289,9 +289,19 @@ func composeGrafanaLiveContextFuncs(funcs ...GrafanaLiveContextFunc) GrafanaLive
 	}
 }
 
+// extractUserFromGrafanaLiveRequest sets the user who sent the Live message as
+// the request user, so tools (and the permission gate) see who is calling.
+func extractUserFromGrafanaLiveRequest(ctx context.Context, pCtx *backend.PluginContext, _, _ string) context.Context {
+	if pCtx != nil && pCtx.User != nil {
+		ctx = backend.WithUser(ctx, pCtx.User)
+	}
+	return ctx
+}
+
 // composedGrafanaLiveContextFunc is a GrafanaLiveContextFunc that calls all the context
 // extraction functions in order to set up the complete context for MCP requests.
 var composedGrafanaLiveContextFunc = composeGrafanaLiveContextFuncs(
+	extractUserFromGrafanaLiveRequest,
 	extractGrafanaInfoFromGrafanaLiveRequest,
 	extractGrafanaClientFromGrafanaLiveRequest,
 	extractIncidentClientFromGrafanaLiveRequest,

@@ -3,6 +3,7 @@ package mcp
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/mcp-grafana/v2/resources"
@@ -118,6 +119,11 @@ type Settings struct {
 
 	// If nil, all toolsets are enabled.
 	IsToolsetEnabled func(toolset Toolset) bool
+
+	// EnforceUserPermissions limits tools to the signed-in user's own Grafana
+	// permissions when tools run with the service account token (no
+	// on-behalf-of auth). See permissionGate.
+	EnforceUserPermissions bool
 }
 
 func (s Settings) isToolsetEnabled(toolset Toolset) bool {
@@ -172,7 +178,12 @@ type MCP struct {
 func New(settings Settings, pluginVersion string) (*MCP, error) {
 	log.DefaultLogger.Debug("Initializing MCP server")
 	srv := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "grafana-llm-app", Version: pluginVersion}, nil)
-	tools.Resolve(settings.policy()).Register(srv)
+	selection := tools.Resolve(settings.policy())
+	selection.Register(srv)
+	if settings.EnforceUserPermissions {
+		gate := newPermissionGate(selection.Tools, grafanaUserPermissions(&http.Client{Timeout: 10 * time.Second}))
+		srv.AddReceivingMiddleware(gate.middleware())
+	}
 	if settings.isToolsetEnabled(ToolsetDatasource) {
 		resources.Register(srv, resources.Datasources)
 	}

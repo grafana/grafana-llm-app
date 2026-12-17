@@ -253,9 +253,13 @@ func TestRunStreamMCP(t *testing.T) {
 	}))
 
 	// Initialize app (need to set OpenAISettings:URL in here)
+	// This test covers the Live stream plumbing against a mock Grafana that
+	// expects a single request, so it turns off the user permission check
+	// (covered by pkg/mcp/permissions_test.go), which would look up the user.
+	enforce := false
 	settings := Settings{
 		OpenAI: OpenAISettings{Provider: ProviderTypeOpenAI},
-		MCP:    MCPSettings{Disabled: false},
+		MCP:    MCPSettings{Disabled: false, EnforceUserPermissions: &enforce},
 	}
 
 	jsonData, err := json.Marshal(settings)

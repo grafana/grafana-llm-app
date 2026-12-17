@@ -814,3 +814,23 @@ func TestLoadSettingsRequestTimeout(t *testing.T) {
 		})
 	}
 }
+
+func TestMCPUserPermissionsEnforcedByDefault(t *testing.T) {
+	for _, tc := range []struct {
+		jsonData string
+		want     bool
+	}{
+		{`{}`, true},
+		{`{"mcp":{}}`, true},
+		{`{"mcp":{"enforceUserPermissions":true}}`, true},
+		{`{"mcp":{"enforceUserPermissions":false}}`, false},
+	} {
+		settings, err := loadSettings(backend.AppInstanceSettings{JSONData: []byte(tc.jsonData)})
+		if err != nil {
+			t.Fatalf("loadSettings(%s) failed: %s", tc.jsonData, err)
+		}
+		if got := settings.MCP.UserPermissionsEnforced(); got != tc.want {
+			t.Errorf("UserPermissionsEnforced() for %s = %v, want %v", tc.jsonData, got, tc.want)
+		}
+	}
+}
