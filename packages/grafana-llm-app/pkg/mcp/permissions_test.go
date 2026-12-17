@@ -33,6 +33,8 @@ func gatedTools() []mcpgrafana.Tool {
 		// The group/resource:verb action is only checked for on-behalf-of tokens.
 		tool("read_dashboards_apis", mcpgrafana.RequiresPermissions("dashboards:read", "dashboard.grafana.app/dashboards:get")),
 		tool("no_permissions", mcpgrafana.RequiresPermissions()),
+		// dashboards:write is only needed for the optional version argument.
+		tool("get_dashboard_by_uid", mcpgrafana.RequiresPermissions("dashboards:read", "dashboards:write")),
 		tool("undeclared"),
 	}
 }
@@ -118,11 +120,16 @@ type callResult struct {
 
 func callTool(t *testing.T, h http.Handler, ctx context.Context, name string) callResult {
 	t.Helper()
+	return callToolArgs(t, h, ctx, name, `{}`)
+}
+
+func callToolArgs(t *testing.T, h http.Handler, ctx context.Context, name, args string) callResult {
+	t.Helper()
 	var res struct {
 		IsError bool                    `json:"isError"`
 		Content []struct{ Text string } `json:"content"`
 	}
-	require.NoError(t, json.Unmarshal(rpc(t, h, ctx, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"`+name+`","arguments":{}}}`), &res))
+	require.NoError(t, json.Unmarshal(rpc(t, h, ctx, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"`+name+`","arguments":`+args+`}}`), &res))
 	require.Len(t, res.Content, 1)
 	return callResult{IsError: res.IsError, Text: res.Content[0].Text}
 }
@@ -132,6 +139,8 @@ func TestNewPermissionGate(t *testing.T) {
 	assert.Equal(t, []string{"dashboards:read"}, g.required["read_dashboards_apis"], "group/resource:verb actions are dropped")
 	assert.Empty(t, g.required["no_permissions"])
 	assert.NotContains(t, g.required, "undeclared")
+	assert.Equal(t, []string{"dashboards:read"}, g.required["get_dashboard_by_uid"], "argument-only actions are dropped")
+	assert.Equal(t, map[string][]string{"version": {"dashboards:write"}}, g.argRequired["get_dashboard_by_uid"])
 	assert.Equal(t, []string{"dashboards"}, g.prefixes)
 	assert.Equal(t, "alert", actionPrefix("alert.rules:read"))
 	assert.Equal(t, "grafana-irm-app", actionPrefix("grafana-irm-app.alert-groups:read"))
@@ -144,8 +153,8 @@ func TestPermissionGateFiltersToolsList(t *testing.T) {
 	}}
 	h := newGatedHandler(t, newPermissionGate(gatedTools(), f.fetch))
 
-	assert.ElementsMatch(t, []string{"read_dashboards", "read_dashboards_apis", "no_permissions"}, listTools(t, h, requestCtx("viewer", false)))
-	assert.ElementsMatch(t, []string{"read_dashboards", "write_dashboards", "read_dashboards_apis", "no_permissions"}, listTools(t, h, requestCtx("editor", false)))
+	assert.ElementsMatch(t, []string{"read_dashboards", "read_dashboards_apis", "no_permissions", "get_dashboard_by_uid"}, listTools(t, h, requestCtx("viewer", false)))
+	assert.ElementsMatch(t, []string{"read_dashboards", "write_dashboards", "read_dashboards_apis", "no_permissions", "get_dashboard_by_uid"}, listTools(t, h, requestCtx("editor", false)))
 	assert.ElementsMatch(t, []string{"no_permissions"}, listTools(t, h, requestCtx("nobody", false)), "a user without actions only gets tools that need none")
 }
 
@@ -160,6 +169,12 @@ func TestPermissionGateChecksCalls(t *testing.T) {
 
 	res := callTool(t, h, ctx, "write_dashboards")
 	assert.True(t, res.IsError)
+	assert.Contains(t, res.Text, "dashboards:write")
+
+	assert.Equal(t, callResult{Text: "ran get_dashboard_by_uid"}, callToolArgs(t, h, ctx, "get_dashboard_by_uid", `{"uid":"a"}`))
+	assert.Equal(t, callResult{Text: "ran get_dashboard_by_uid"}, callToolArgs(t, h, ctx, "get_dashboard_by_uid", `{"uid":"a","version":null}`))
+	res = callToolArgs(t, h, ctx, "get_dashboard_by_uid", `{"uid":"a","version":3}`)
+	assert.True(t, res.IsError, "a saved version needs dashboards:write")
 	assert.Contains(t, res.Text, "dashboards:write")
 
 	res = callTool(t, h, ctx, "undeclared")
@@ -227,11 +242,19 @@ func TestGrafanaUserPermissions(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/api/users/lookup":
-			assert.Equal(t, "viewer@example.com", r.URL.Query().Get("loginOrEmail"))
-			_, _ = w.Write([]byte(`{"id":7}`))
+			switch r.URL.Query().Get("loginOrEmail") {
+			case "viewer@example.com":
+				_, _ = w.Write([]byte(`{"id":7,"login":"Viewer@example.com"}`))
+			case "admin@example.com":
+				// Another user's email: Grafana matches emails before logins.
+				_, _ = w.Write([]byte(`{"id":1,"login":"admin"}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
 		case "/api/access-control/users/permissions/search":
 			searches.Add(1)
-			assert.Equal(t, "7", r.URL.Query().Get("userId"))
+			assert.Equal(t, "user:7", r.URL.Query().Get("namespacedId"))
+			assert.Empty(t, r.URL.Query().Get("userId"))
 			// Grafana may return other users too: only user 7's actions count.
 			switch r.URL.Query().Get("actionPrefix") {
 			case "dashboards":
@@ -258,6 +281,9 @@ func TestGrafanaUserPermissions(t *testing.T) {
 	assert.Error(t, err)
 	_, err = fetch(context.Background(), "viewer@example.com", []string{"dashboards"})
 	assert.Error(t, err, "no Grafana config in context")
+	_, err = fetch(ctx, "admin@example.com", []string{"dashboards"})
+	assert.ErrorContains(t, err, "got login", "a login matching another user's email is refused")
+	assert.EqualValues(t, 3, searches.Load())
 }
 
 func TestLiveServerPassesUserToTools(t *testing.T) {

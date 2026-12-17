@@ -33,6 +33,15 @@ import (
 
 const permissionCacheTTL = time.Minute
 
+// argumentActions lists actions a tool declares only for an optional argument.
+// The tool is listed, and may be called without the argument, when the user
+// holds its other actions; passing the argument also needs these actions.
+var argumentActions = map[string]map[string][]string{
+	// The optional version argument uses Grafana's legacy versions API, which
+	// needs dashboards:write; reading the current dashboard doesn't.
+	"get_dashboard_by_uid": {"version": {"dashboards:write"}},
+}
+
 // userPermissionsFetcher returns the set of RBAC actions held by the user with
 // the given login, for the given action prefixes.
 type userPermissionsFetcher func(ctx context.Context, login string, prefixes []string) (map[string]bool, error)
@@ -46,6 +55,9 @@ type permissionGate struct {
 	// required maps tool name to the user actions it needs. Tools missing from
 	// the map didn't declare their permissions and are refused.
 	required map[string][]string
+	// argRequired maps tool name and argument to the extra actions needed when
+	// the argument is passed (see argumentActions).
+	argRequired map[string]map[string][]string
 	// prefixes are the action prefixes to fetch to cover all required actions.
 	prefixes []string
 	fetch    userPermissionsFetcher
@@ -57,10 +69,11 @@ type permissionGate struct {
 
 func newPermissionGate(tools []mcpgrafana.Tool, fetch userPermissionsFetcher) *permissionGate {
 	g := &permissionGate{
-		required: make(map[string][]string, len(tools)),
-		fetch:    fetch,
-		now:      time.Now,
-		cache:    map[string]cachedPermissions{},
+		required:    make(map[string][]string, len(tools)),
+		argRequired: map[string]map[string][]string{},
+		fetch:       fetch,
+		now:         time.Now,
+		cache:       map[string]cachedPermissions{},
 	}
 	prefixes := map[string]bool{}
 	for _, t := range tools {
@@ -68,15 +81,27 @@ func newPermissionGate(tools []mcpgrafana.Tool, fetch userPermissionsFetcher) *p
 		if !ok {
 			continue
 		}
+		name := t.Tool.Name
+		var argOnly []string
+		for arg, acts := range argumentActions[name] {
+			if g.argRequired[name] == nil {
+				g.argRequired[name] = map[string][]string{}
+			}
+			g.argRequired[name][arg] = acts
+			argOnly = append(argOnly, acts...)
+			for _, a := range acts {
+				prefixes[actionPrefix(a)] = true
+			}
+		}
 		actions := make([]string, 0, len(perms))
 		for _, p := range perms {
-			if strings.Contains(p, "/") {
+			if strings.Contains(p, "/") || slices.Contains(argOnly, p) {
 				continue
 			}
 			actions = append(actions, p)
 			prefixes[actionPrefix(p)] = true
 		}
-		g.required[t.Tool.Name] = actions
+		g.required[name] = actions
 	}
 	for p := range prefixes {
 		g.prefixes = append(g.prefixes, p)
@@ -124,15 +149,27 @@ func (g *permissionGate) userActions(ctx context.Context) (string, map[string]bo
 }
 
 // missing returns the actions the tool needs that the user lacks, and whether
-// the tool declared its permissions at all.
-func (g *permissionGate) missing(tool string, actions map[string]bool) ([]string, bool) {
+// the tool declared its permissions at all. args are the call arguments, or
+// nil when listing tools.
+func (g *permissionGate) missing(tool string, args json.RawMessage, actions map[string]bool) ([]string, bool) {
 	required, ok := g.required[tool]
 	if !ok {
 		return nil, false
 	}
+	required = slices.Clone(required)
+	if byArg := g.argRequired[tool]; len(byArg) > 0 && args != nil {
+		var passed map[string]json.RawMessage
+		parsed := json.Unmarshal(args, &passed) == nil
+		for arg, acts := range byArg {
+			// Arguments that can't be read are assumed passed (fail closed).
+			if v, ok := passed[arg]; !parsed || (ok && string(v) != "null") {
+				required = append(required, acts...)
+			}
+		}
+	}
 	var missing []string
 	for _, a := range required {
-		if !actions[a] {
+		if !actions[a] && !slices.Contains(missing, a) {
 			missing = append(missing, a)
 		}
 	}
@@ -153,7 +190,7 @@ func (g *permissionGate) middleware() mcpsdk.Middleware {
 				if !ok || params == nil {
 					return next(ctx, method, req)
 				}
-				if denied := g.checkCall(ctx, params.Name); denied != nil {
+				if denied := g.checkCall(ctx, params.Name, params.Arguments); denied != nil {
 					return denied, nil
 				}
 			}
@@ -179,7 +216,7 @@ func (g *permissionGate) filterToolsList(ctx context.Context, next mcpsdk.Method
 		return list, nil
 	}
 	list.Tools = slices.DeleteFunc(list.Tools, func(t *mcpsdk.Tool) bool {
-		missing, declared := g.missing(t.Name, actions)
+		missing, declared := g.missing(t.Name, nil, actions)
 		return !declared || len(missing) > 0
 	})
 	return list, nil
@@ -187,13 +224,13 @@ func (g *permissionGate) filterToolsList(ctx context.Context, next mcpsdk.Method
 
 // checkCall returns an error result when the user may not call the tool, or
 // nil when the call may proceed.
-func (g *permissionGate) checkCall(ctx context.Context, tool string) *mcpsdk.CallToolResult {
+func (g *permissionGate) checkCall(ctx context.Context, tool string, args json.RawMessage) *mcpsdk.CallToolResult {
 	login, actions, err := g.userActions(ctx)
 	if err != nil {
 		log.DefaultLogger.Warn("MCP permission check failed", "tool", tool, "user", login, "err", err)
 		return toolError("Could not check your Grafana permissions for this tool, so it was not run.")
 	}
-	missing, declared := g.missing(tool, actions)
+	missing, declared := g.missing(tool, args, actions)
 	if !declared {
 		return toolError(fmt.Sprintf("Tool %q does not declare the Grafana permissions it needs, so it was not run.", tool))
 	}
@@ -231,7 +268,7 @@ func grafanaUserPermissions(client *http.Client) userPermissionsFetcher {
 			if err != nil {
 				return err
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.StatusCode != http.StatusOK {
 				return fmt.Errorf("GET %s: status %d", path, resp.StatusCode)
 			}
@@ -239,15 +276,21 @@ func grafanaUserPermissions(client *http.Client) userPermissionsFetcher {
 		}
 
 		var user struct {
-			ID int64 `json:"id"`
+			ID    int64  `json:"id"`
+			Login string `json:"login"`
 		}
 		if err := get("/api/users/lookup?loginOrEmail="+url.QueryEscape(login), &user); err != nil {
 			return nil, fmt.Errorf("look up user: %w", err)
 		}
+		// The lookup matches emails before logins when the string contains "@",
+		// so a login equal to another user's email would resolve to that user.
+		if !strings.EqualFold(user.Login, login) {
+			return nil, fmt.Errorf("look up user: got login %q for %q", user.Login, login)
+		}
 		id := strconv.FormatInt(user.ID, 10)
 
 		// The search API needs an action filter; fetch each prefix concurrently.
-		// The response is keyed by user ID.
+		// namespacedId limits the result to this user; it's keyed by user ID.
 		var (
 			mu       sync.Mutex
 			wg       sync.WaitGroup
@@ -259,7 +302,7 @@ func grafanaUserPermissions(client *http.Client) userPermissionsFetcher {
 			go func() {
 				defer wg.Done()
 				var byUser map[string]map[string][]string
-				err := get("/api/access-control/users/permissions/search?userId="+id+"&actionPrefix="+url.QueryEscape(p), &byUser)
+				err := get("/api/access-control/users/permissions/search?namespacedId=user:"+id+"&actionPrefix="+url.QueryEscape(p), &byUser)
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {
