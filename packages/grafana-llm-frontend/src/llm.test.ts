@@ -1,4 +1,5 @@
 import {
+  accumulateToolCalls,
   enabled,
   extractContent,
   streamChatCompletions,
@@ -6,6 +7,7 @@ import {
   ChatCompletionsChunk,
 } from "./llm";
 import { LLM_PLUGIN_ID, LLM_PLUGIN_ROUTE } from "./constants";
+import { LiveChannelEventType } from "@grafana/data";
 import { getBackendSrv, getGrafanaLiveSrv } from "@grafana/runtime";
 import { of } from "rxjs";
 
@@ -59,6 +61,139 @@ describe("streamChatCompletions", () => {
     expect(channel.stream).toBe(LLM_PLUGIN_ID);
     expect(channel.namespace).toBe(LLM_PLUGIN_ID);
     expect(channel.path).toMatch(/^llm\/v1\/chat\/completions\//);
+  });
+
+  it("ignores chunks with an empty choices array without throwing", (done) => {
+    const emptyUsage = {
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+    };
+    const emptyChoicesChunk: ChatCompletionsResponse<ChatCompletionsChunk> = {
+      id: "",
+      object: "",
+      created: 0,
+      model: "",
+      choices: [],
+      usage: emptyUsage,
+    };
+    const contentChunk: ChatCompletionsResponse<ChatCompletionsChunk> = {
+      id: "test-id",
+      object: "chat.completion.chunk",
+      created: Date.now(),
+      model: "test-model",
+      choices: [
+        {
+          delta: {
+            content: "Hello",
+            role: "assistant" as const,
+          },
+        },
+      ],
+      usage: emptyUsage,
+    };
+    const stopChunk: ChatCompletionsResponse<ChatCompletionsChunk> = {
+      id: "test-id",
+      object: "chat.completion.chunk",
+      created: Date.now(),
+      model: "test-model",
+      choices: [
+        {
+          delta: {
+            done: true,
+          },
+        },
+      ],
+      usage: emptyUsage,
+    };
+
+    const getStream = jest
+      .fn()
+      .mockReturnValue(
+        of(
+          { type: LiveChannelEventType.Message, message: emptyChoicesChunk },
+          { type: LiveChannelEventType.Message, message: contentChunk },
+          { type: LiveChannelEventType.Message, message: stopChunk },
+        ),
+      );
+    (getGrafanaLiveSrv as jest.Mock).mockReturnValue({ getStream });
+
+    const results: Array<ChatCompletionsResponse<ChatCompletionsChunk>> = [];
+    streamChatCompletions({ model: "large", messages: [] }).subscribe({
+      next: (value) => results.push(value),
+      error: (err) => done(err),
+      complete: () => {
+        expect(results).toEqual([emptyChoicesChunk, contentChunk]);
+        done();
+      },
+    });
+  });
+});
+
+describe("accumulateToolCalls", () => {
+  it("should ignore chunks with an empty choices array without throwing", (done) => {
+    const emptyUsage = {
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+    };
+    const emptyChoicesChunk: ChatCompletionsResponse<ChatCompletionsChunk> = {
+      id: "",
+      object: "",
+      created: 0,
+      model: "",
+      choices: [],
+      usage: emptyUsage,
+    };
+    const toolCallChunk: ChatCompletionsResponse<ChatCompletionsChunk> = {
+      id: "test-id",
+      object: "chat.completion.chunk",
+      created: Date.now(),
+      model: "test-model",
+      choices: [
+        {
+          delta: {
+            role: "assistant" as const,
+            tool_calls: [
+              {
+                index: 0,
+                id: "call_1",
+                type: "function",
+                function: { name: "get_weather", arguments: '{"city":"NYC"}' },
+              },
+            ],
+          },
+        },
+      ],
+      usage: emptyUsage,
+    };
+
+    const results: unknown[] = [];
+    of(emptyChoicesChunk, toolCallChunk)
+      .pipe(accumulateToolCalls())
+      .subscribe({
+        next: (value) => results.push(value),
+        error: (err) => done(err),
+        complete: () => {
+          expect(results).toEqual([
+            {
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_1",
+                  type: "function",
+                  function: {
+                    name: "get_weather",
+                    arguments: '{"city":"NYC"}',
+                  },
+                },
+              ],
+            },
+          ]);
+          done();
+        },
+      });
   });
 });
 
