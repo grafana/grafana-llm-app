@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 
@@ -16,29 +15,9 @@ import (
 	mcpgrafana "github.com/grafana/mcp-grafana/v2"
 )
 
-// httpContextFunc extracts information from an HTTP request into a context.
-type httpContextFunc func(ctx context.Context, req *http.Request) context.Context
-
-// composeHTTPContextFuncs composes multiple httpContextFuncs into a single one.
-func composeHTTPContextFuncs(funcs ...httpContextFunc) httpContextFunc {
-	return func(ctx context.Context, req *http.Request) context.Context {
-		for _, f := range funcs {
-			ctx = f(ctx, req)
-		}
-		return ctx
-	}
-}
-
-// extractGrafanaInfoFromHTTPRequest extracts Grafana configuration from settings
-// and adds Grafana info to the context using mcp-grafana helpers. It handles authentication
-// with the following priority:
-//
-// 1. If we have an access token and Grafana ID token, use on-behalf-of auth.
-// 2. If we are not using Grafana Cloud, use the API key.
-//
-// If we can't get an access token (e.g. if token exchange fails), no Grafana
-// info is added to the context.
-func (m *MCP) extractGrafanaInfoFromHTTPRequest(ctx context.Context, req *http.Request) context.Context {
+// extractGrafanaInfoFromHTTPRequest uses credentials selected at HTTP ingress.
+// Cloud requests have a complete OBO pair. Self-managed Grafana uses the plugin service account.
+func extractGrafanaInfoFromHTTPRequest(ctx context.Context, accessToken, grafanaIDToken string) context.Context {
 	cfg := config.GrafanaConfigFromContext(ctx)
 	if cfg == nil {
 		return ctx
@@ -50,21 +29,11 @@ func (m *MCP) extractGrafanaInfoFromHTTPRequest(ctx context.Context, req *http.R
 
 	gCfg := mcpgrafana.GrafanaConfigFromContext(ctx)
 	gCfg.URL = url
-
-	accessToken, err := m.accessTokenClient.getAccessToken(ctx)
-	if err != nil {
-		return ctx
-	}
-	grafanaIDToken := req.Header.Get(backend.GrafanaUserSignInTokenHeaderName)
-
-	// If we have an access token and grafana id token, use on-behalf-of auth.
 	if accessToken != "" && grafanaIDToken != "" {
-		// MustWithOnBehalfOfAuth will panic if the access token or grafana id token
-		// are empty. That is why we check for empty strings above.
+		gCfg.APIKey = ""
 		return mcpgrafana.MustWithOnBehalfOfAuth(mcpgrafana.WithGrafanaConfig(ctx, gCfg), accessToken, grafanaIDToken)
 	}
 
-	// If we are not using Grafana Cloud, use the API key.
 	gCfg.APIKey, _ = cfg.PluginAppClientSecret()
 	return mcpgrafana.WithGrafanaConfig(ctx, gCfg)
 }
@@ -72,7 +41,7 @@ func (m *MCP) extractGrafanaInfoFromHTTPRequest(ctx context.Context, req *http.R
 // extractGrafanaClientFromHTTPRequest extracts Grafana configuration from settings
 // and creates a Grafana API client in the context. It configures the client with the
 // appropriate authentication method based on available tokens.
-func (m *MCP) extractGrafanaClientFromHTTPRequest(ctx context.Context, req *http.Request) context.Context {
+func extractGrafanaClientFromHTTPRequest(ctx context.Context) context.Context {
 	t := client.DefaultTransportConfig()
 
 	cfg := config.GrafanaConfigFromContext(ctx)
@@ -106,9 +75,7 @@ func (m *MCP) extractGrafanaClientFromHTTPRequest(ctx context.Context, req *http
 			backend.GrafanaUserSignInTokenHeaderName: gCfg.IDToken,
 		}
 	} else {
-		if apiKey, err := cfg.PluginAppClientSecret(); err == nil {
-			t.APIKey = apiKey
-		}
+		t.APIKey = gCfg.APIKey
 	}
 
 	c := client.NewHTTPClientWithConfig(strfmt.Default, t)
@@ -117,7 +84,7 @@ func (m *MCP) extractGrafanaClientFromHTTPRequest(ctx context.Context, req *http
 
 // extractIncidentClientFromHTTPRequest creates an Incident client and adds it to the context.
 // Note: The incident client does not support access tokens, so it uses API key authentication only.
-func (m *MCP) extractIncidentClientFromHTTPRequest(ctx context.Context, req *http.Request) context.Context {
+func extractIncidentClientFromHTTPRequest(ctx context.Context) context.Context {
 	cfg := config.GrafanaConfigFromContext(ctx)
 	if cfg == nil {
 		return ctx
@@ -132,16 +99,4 @@ func (m *MCP) extractIncidentClientFromHTTPRequest(ctx context.Context, req *htt
 	// we will not be enabling Incident tools in Grafana Cloud yet.
 	client := incident.NewClient(incidentUrl, apiKey)
 	return mcpgrafana.WithIncidentClient(ctx, client)
-}
-
-// httpContextFunc returns a function that can be used to extract
-// information from the HTTP request.
-// It is a method of the MCP struct, because it needs access to extra state than is
-// allowed by the httpContextFunc signature (crucially the access token client).
-func (m *MCP) httpContextFunc() httpContextFunc {
-	return composeHTTPContextFuncs(
-		m.extractGrafanaInfoFromHTTPRequest,
-		m.extractGrafanaClientFromHTTPRequest,
-		m.extractIncidentClientFromHTTPRequest,
-	)
 }

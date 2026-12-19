@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,7 +21,7 @@ const tokenTimeout = time.Minute * 10
 // running in Grafana Cloud.
 type accessTokenClient struct {
 	// tokenExchangeClient is the client used to perform token exchanges with the auth API.
-	tokenExchangeClient *authn.TokenExchangeClient
+	tokenExchangeClient authn.TokenExchanger
 	// tenant is the Grafana Cloud tenant identifier.
 	tenant string
 	// isGrafanaCloud indicates whether this client is running in Grafana Cloud environment.
@@ -46,11 +47,13 @@ func newAccessTokenClient(accessPolicyToken, tenant string, isGrafanaCloud bool)
 }
 
 // getAccessToken exchanges the access policy token for a temporary access token
-// that can be used to authenticate with Grafana services. Returns an empty string
-// if not running in Grafana Cloud or if no token exchange client is configured.
+// that can be used to authenticate with Grafana services. Returns an empty string only outside Grafana Cloud.
 func (a *accessTokenClient) getAccessToken(ctx context.Context) (string, error) {
 	if !a.isGrafanaCloud {
 		return "", nil
+	}
+	if a.tokenExchangeClient == nil {
+		return "", errors.New("grafana cloud token exchange is not configured")
 	}
 	tokenTimeoutSeconds := int(tokenTimeout.Seconds())
 	t, err := a.tokenExchangeClient.Exchange(ctx, authn.TokenExchangeRequest{
@@ -60,6 +63,9 @@ func (a *accessTokenClient) getAccessToken(ctx context.Context) (string, error) 
 	})
 	if err != nil {
 		return "", fmt.Errorf("perform token exchange with auth api: %w", err)
+	}
+	if t == nil || t.Token == "" {
+		return "", errors.New("grafana cloud token exchange returned no access token")
 	}
 	return t.Token, nil
 }
