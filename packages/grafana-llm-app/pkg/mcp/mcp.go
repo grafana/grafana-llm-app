@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/mcp-grafana/v2/resources"
 	"github.com/grafana/mcp-grafana/v2/tools"
@@ -201,14 +202,27 @@ func New(settings Settings, pluginVersion string) (*MCP, error) {
 	}
 	// The SDK derives tool handler contexts from the HTTP request's context,
 	// so Grafana info and clients are added to the request context up front.
-	contextFunc := m.httpContextFunc()
 	m.HTTPServer = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		grafanaIDToken := r.Header.Get(backend.GrafanaUserSignInTokenHeaderName)
+		if settings.IsGrafanaCloud && grafanaIDToken == "" {
+			http.Error(w, "Grafana user credentials required", http.StatusUnauthorized)
+			return
+		}
+		accessToken, err := m.accessTokenClient.getAccessToken(r.Context())
+		if err != nil {
+			http.Error(w, "Grafana user credentials unavailable", http.StatusServiceUnavailable)
+			return
+		}
+
 		// The SDK rejects requests without the Accept header the spec requires,
 		// but mcp-go accepted them, so keep existing clients working.
 		if r.Header.Get("Accept") == "" {
 			r.Header.Set("Accept", "application/json, text/event-stream")
 		}
-		handler.ServeHTTP(w, r.WithContext(contextFunc(r.Context(), r)))
+		ctx := extractGrafanaInfoFromHTTPRequest(r.Context(), accessToken, grafanaIDToken)
+		ctx = extractGrafanaClientFromHTTPRequest(ctx)
+		ctx = extractIncidentClientFromHTTPRequest(ctx)
+		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
 	return m, nil
 }

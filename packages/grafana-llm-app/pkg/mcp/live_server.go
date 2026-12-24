@@ -146,13 +146,13 @@ func (s *GrafanaLiveServer) HandleMessage(ctx context.Context, req *backend.Publ
 	}
 	session := sessionI.(*liveSession)
 
-	accessToken, err := s.acc.getAccessToken(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get access token: %w", err)
-	}
 	grafanaIdToken := req.GetHTTPHeader(backend.GrafanaUserSignInTokenHeaderName)
 	if s.isGrafanaCloud && grafanaIdToken == "" {
 		return fmt.Errorf("grafana id token not found in request headers")
+	}
+	accessToken, err := s.acc.getAccessToken(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to get access token: %w", err)
 	}
 
 	// Modify the context if a context function is set.
@@ -207,6 +207,7 @@ func extractGrafanaInfoFromGrafanaLiveRequest(ctx context.Context, pCtx *backend
 	if accessToken != "" && grafanaIdToken != "" {
 		// MustWithOnBehalfOfAuth will panic if the access token or grafana id token
 		// are empty. That is why we check for empty strings above.
+		gCfg.APIKey = ""
 		return mcpgrafana.MustWithOnBehalfOfAuth(mcpgrafana.WithGrafanaConfig(ctx, gCfg), accessToken, grafanaIdToken)
 	}
 
