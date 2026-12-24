@@ -457,8 +457,11 @@ export function streamChatCompletions(
   return messages.pipe(
     // Filter out messages that don't have the expected structure
     filter((event) => {
-      // Skip messages with null choices
-      if (!event.message.choices) {
+      if (isErrorResponse(event.message)) {
+        return true;
+      }
+      // Skip messages with null or empty choices
+      if (!event.message.choices || event.message.choices.length === 0) {
         return false;
       }
       return true;
@@ -475,21 +478,22 @@ export function streamChatCompletions(
         return true;
       }
 
+      const firstChoice = event.message.choices?.[0];
+
       // Check for the explicit done message
       if (
-        event.message.choices &&
-        event.message.choices[0].delta &&
-        "done" in event.message.choices[0].delta &&
-        event.message.choices[0].delta.done === true
+        firstChoice?.delta &&
+        "done" in firstChoice.delta &&
+        firstChoice.delta.done === true
       ) {
         return false;
       }
 
       // Check for finish_reason = "stop"
       if (
-        event.message.choices &&
-        "finish_reason" in event.message.choices[0] &&
-        event.message.choices[0].finish_reason === "stop"
+        firstChoice &&
+        "finish_reason" in firstChoice &&
+        firstChoice.finish_reason === "stop"
       ) {
         return false;
       }
@@ -780,8 +784,10 @@ export function accumulateToolCalls(): UnaryFunction<
   Observable<ToolCallsMessage>
 > {
   return pipe(
-    filter((response: ChatCompletionsResponse<ChatCompletionsChunk>) =>
-      isToolCallsMessage(response.choices[0].delta),
+    filter(
+      (response: ChatCompletionsResponse<ChatCompletionsChunk>) =>
+        response.choices?.length > 0 &&
+        isToolCallsMessage(response.choices[0].delta),
     ),
     // Collect all tool call chunks
     toArray(),
