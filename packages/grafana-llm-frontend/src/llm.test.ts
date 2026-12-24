@@ -123,7 +123,7 @@ describe("streamChatCompletions", () => {
       next: (value) => results.push(value),
       error: (err) => done(err),
       complete: () => {
-        expect(results).toEqual([emptyChoicesChunk, contentChunk]);
+        expect(results).toEqual([contentChunk]);
         done();
       },
     });

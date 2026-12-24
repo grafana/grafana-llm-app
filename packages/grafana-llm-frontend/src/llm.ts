@@ -457,8 +457,11 @@ export function streamChatCompletions(
   return messages.pipe(
     // Filter out messages that don't have the expected structure
     filter((event) => {
-      // Skip messages with null choices
-      if (!event.message.choices) {
+      if (isErrorResponse(event.message)) {
+        return true;
+      }
+      // Skip messages with null or empty choices
+      if (!event.message.choices || event.message.choices.length === 0) {
         return false;
       }
       return true;
