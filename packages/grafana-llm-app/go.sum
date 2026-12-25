@@ -93,8 +93,8 @@ github.com/alecthomas/units v0.0.0-20240927000941-0f3dac36c52b h1:mimo19zliBX/vS
 github.com/alecthomas/units v0.0.0-20240927000941-0f3dac36c52b/go.mod h1:fvzegU4vN3H1qMT+8wDmzjAcDONcgo2/SZ/TyfdUOFs=
 github.com/andybalholm/brotli v1.2.8 h1:H9F6r7RNwzSRsx/lytpIYkbjNFMt2yNBwsJ2+0gpx78=
 github.com/andybalholm/brotli v1.2.8/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
-github.com/anthropics/anthropic-sdk-go/v2 v2.21.0 h1:G+WgVIV3sQh+l9uZK/KPLgrDoTRaxi0d2gdi7n8NWhQ=
-github.com/anthropics/anthropic-sdk-go/v2 v2.21.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
+github.com/anthropics/anthropic-sdk-go/v2 v2.27.0 h1:rLufG84cyu/iwXsJgTQpaVil9bqGQLSLzMv9ipPKeUk=
+github.com/anthropics/anthropic-sdk-go/v2 v2.27.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
 github.com/antihax/optional v1.0.0/go.mod h1:uupD/76wgC+ih3iEmQUL+0Ugr19nfwCT1kdvxnR2qWY=
 github.com/apache/arrow-go/v18 v18.9.0 h1:o+CdPvv7G7tXRc3UCq7sAkMOEEzvPFhunnWPMtIDZeQ=
 github.com/apache/arrow-go/v18 v18.9.0/go.mod h1:QbEIuSG88lfEwkBfq1OKoZ5/aFXLObsS2awz9F5OKak=
@@ -438,8 +438,8 @@ github.com/grafana/mcp-doc-server v1.0.0 h1:59McgsHgNEa9Ifrh5VsXcJCz5pSQAbJNdDtF
 github.com/grafana/mcp-doc-server v1.0.0/go.mod h1:ghhbVTtTKG11OjHFiztryyLWQIlNzPp1dx/IJ8/CZeg=
 github.com/grafana/mcp-grafana/lokiguard v0.1.0 h1:z60xEv8+zbR4vfaBDA9lWMJrFwLFBuj139M6WVfYKeE=
 github.com/grafana/mcp-grafana/lokiguard v0.1.0/go.mod h1:Tukxz12eeUBqR2Z/uBs27egshtHNjIgTHmroCUrYM1M=
-github.com/grafana/mcp-grafana/v2 v2.8.0 h1:AbaYM297uabx4gVdEqSyGqnCVQ4tIy1BDQGV3/FbwgY=
-github.com/grafana/mcp-grafana/v2 v2.8.0/go.mod h1:QSnLJ44p2FadnoZzBZT/NC0ZlFAVxZli6LBAsvpm7zc=
+github.com/grafana/mcp-grafana/v2 v2.10.0 h1:QuDoPM6hFqEocchXUtZBw8bZGN6UJpKLBt52fcWH2ZY=
+github.com/grafana/mcp-grafana/v2 v2.10.0/go.mod h1:gx7PoCwAJYgAtvNGyHZUGLA9JiVSSCPOWe+1XAVguXg=
 github.com/grafana/otel-profiling-go v0.7.0 h1:Q6CBLSgAnYmNQNNrj4ipG0S/K/K8iazA9E4kYRzZf0I=
 github.com/grafana/otel-profiling-go v0.7.0/go.mod h1:Gt7LHg3HEfBoU8ZVArhqYaiA65EjcBe3nd3+arX6eMY=
 github.com/grafana/pyroscope-go/godeltaprof v0.1.12 h1:X6OemT2WcLtxdmNukEQuIp0c+efWVI/tBTd0oeWeDHI=
@@ -448,8 +448,8 @@ github.com/grafana/pyroscope/api v1.6.0 h1:jKmHrBxm4AsO9WYgrtiVFSFj6RDC0VP3gicSK
 github.com/grafana/pyroscope/api v1.6.0/go.mod h1:w3BaCNqjBiQ8a4Z9pAXNN095BfnPBcKbicR/NNFNsb4=
 github.com/grafana/regexp v0.0.0-20250905093917-f7b3be9d1853 h1:cLN4IBkmkYZNnk7EAJ0BHIethd+J6LqxFNw5mSiI2bM=
 github.com/grafana/regexp v0.0.0-20250905093917-f7b3be9d1853/go.mod h1:+JKpmjMGhpgPL+rXZ5nsZieVzvarn86asRlBg4uNGnk=
-github.com/grafana/viz-contract v1.25.0 h1:UDJaJqxf5dMh1U53PI5jIealhFSSxJTnID/NmlUsxXk=
-github.com/grafana/viz-contract v1.25.0/go.mod h1:gBbdO02tidVAyEOiXMZnbNw8DHhMTK/EBQXzdhKDksE=
+github.com/grafana/viz-contract v1.40.0 h1:YZksCo+Z9DYtBq/L10TRgTe5pmCp8VYYmv9p4IiHmRU=
+github.com/grafana/viz-contract v1.40.0/go.mod h1:gBbdO02tidVAyEOiXMZnbNw8DHhMTK/EBQXzdhKDksE=
 github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1 h1:E4CBXV5a/63B3ugXigjU28gr4HHM/BuMa1DtOYWhEz8=
 github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1/go.mod h1:4c5LkgQnrWyJl9pvs2+nPRS12n3g/93FAQg8IzhEgnY=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4 h1:9ZJYjPEJpcleIKcqysXOo14NLQYwu23fzmKRFpIjPjc=
@@ -690,8 +690,8 @@ github.com/prometheus/prometheus v0.316.0 h1:f1GRFerhTMKQma+awCoC9T820ecWeGSdF+x
 github.com/prometheus/prometheus v0.316.0/go.mod h1:nd2m0IehYLgxV4yAmoQDsvV45I9Xerh+uTUeCioEMis=
 github.com/prometheus/sigv4 v0.5.0 h1:WWZDeiCPFTBJIniIa+pv3edYtPHtZxDAa5w5Tmp+UuQ=
 github.com/prometheus/sigv4 v0.5.0/go.mod h1:oLsQ72mP5bVxsIrFgv/gT2jY1devyRLZhAvrsWG4SEk=
-github.com/qdrant/go-client v1.20.3 h1:JOzh7BcQX1Fm3Jn4p539Cm2nt9t7ofX5KqCR/rSuCdI=
-github.com/qdrant/go-client v1.20.3/go.mod h1:xWhALijFV54ejsBkl44L5lVu8otDZN2Lq1QzF/rRh78=
+github.com/qdrant/go-client v1.21.0 h1:NtidBwqNyuE6tOTYitGupY21zW0al7pllTTxz0+h+XQ=
+github.com/qdrant/go-client v1.21.0/go.mod h1:qRpu6aFSyp6k0xmQ0oDo6bkBPr/N3DYd7EyAmbN2cQo=
 github.com/rogpeppe/fastuuid v1.2.0/go.mod h1:jVj6XXZzXRy/MSR5jhDC/2q6DgLz+nrA6LYCDYWNEvQ=
 github.com/rogpeppe/go-internal v1.3.0/go.mod h1:M8bDsm7K2OlrFYOpmOWEs/qY81heoFRclV5y23lUDJ4=
 github.com/rogpeppe/go-internal v1.6.1/go.mod h1:xXDCJY+GAPziupqXw64V24skbSoqbTEfhy4qGm1nDQc=
