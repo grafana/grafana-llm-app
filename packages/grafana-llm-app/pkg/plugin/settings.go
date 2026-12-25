@@ -168,8 +168,8 @@ func defaultModelSettings(provider ProviderType) *ModelSettings {
 		return &ModelSettings{
 			Default: ModelBase,
 			Mapping: map[Model]string{
-				ModelBase:  openai.GPT4Dot1Mini,
-				ModelLarge: openai.GPT4Dot1,
+				ModelBase:  openai.GPT6Luna,
+				ModelLarge: openai.GPT6Luna,
 			},
 		}
 	}

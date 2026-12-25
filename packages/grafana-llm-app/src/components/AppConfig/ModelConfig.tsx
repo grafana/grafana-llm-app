@@ -24,13 +24,13 @@ function defaultModelMappingConfig(provider: ProviderType): ModelMappingConfig[]
     ? [
         {
           id: openai.Model.BASE,
-          name: 'claude-4-sonnet-20250514',
+          name: 'claude-sonnet-5',
           label: 'Base',
           description: 'An effective, balanced model, suitable for most tasks.',
         },
         {
           id: openai.Model.LARGE,
-          name: 'claude-4-sonnet-20250514',
+          name: 'claude-sonnet-5',
           label: 'Large',
           description: 'An effective, balanced model, suitable for most tasks.',
         },
@@ -38,13 +38,13 @@ function defaultModelMappingConfig(provider: ProviderType): ModelMappingConfig[]
     : [
         {
           id: openai.Model.BASE,
-          name: 'gpt-4.1-mini',
+          name: 'gpt-6-luna',
           label: 'Base',
           description: 'A fast and cost-effective model for efficient, high-throughput tasks.',
         },
         {
           id: openai.Model.LARGE,
-          name: 'gpt-4.1',
+          name: 'gpt-6-luna',
           label: 'Large',
           description: 'A larger, higher cost model for more advanced tasks with longer context windows.',
         },

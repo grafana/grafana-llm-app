@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/sashabaranov/go-openai"
@@ -58,6 +59,7 @@ func (p *openAI) ChatCompletion(ctx context.Context, req ChatCompletionRequest) 
 	r := req.ChatCompletionRequest
 	r.Model = req.Model.toOpenAI(p.models)
 
+	stripUnsupportedGPT6Params(&r)
 	ForceUserMessage(&r)
 
 	resp, err := p.oc.CreateChatCompletion(ctx, r)
@@ -72,14 +74,27 @@ func (p *openAI) ChatCompletionStream(ctx context.Context, req ChatCompletionReq
 	r := req.ChatCompletionRequest
 	r.Model = req.Model.toOpenAI(p.models)
 
+	stripUnsupportedGPT6Params(&r)
 	ForceUserMessage(&r)
 
 	return streamOpenAIRequest(ctx, r, p.oc)
 }
 
+// stripUnsupportedGPT6Params removes sampling parameters that GPT-6 rejects
+// when reasoning effort is not explicitly set to "none".
+func stripUnsupportedGPT6Params(r *openai.ChatCompletionRequest) {
+	if !strings.HasPrefix(r.Model, "gpt-6") || r.ReasoningEffort == "none" {
+		return
+	}
+	r.Temperature = 0
+	r.TopP = 0
+	r.TopLogProbs = 0
+}
+
 func streamOpenAIRequest(ctx context.Context, r openai.ChatCompletionRequest, oc *openai.Client) (<-chan ChatCompletionStreamResponse, error) {
 	r.Stream = true
 
+	stripUnsupportedGPT6Params(&r)
 	ForceUserMessage(&r)
 
 	stream, err := oc.CreateChatCompletionStream(ctx, r)
