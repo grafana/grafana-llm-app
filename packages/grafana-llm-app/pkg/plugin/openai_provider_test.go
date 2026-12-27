@@ -144,3 +144,40 @@ func TestGrafanaProvider_StripUnsupportedGPT6Params(t *testing.T) {
 	assert.NotContains(t, gotBody, "top_p")
 	assert.NotContains(t, gotBody, "top_logprobs")
 }
+
+func TestOpenAIProvider_ChatCompletionStream_StripUnsupportedGPT6Params(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close() //nolint:errcheck
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer srv.Close()
+
+	p, err := NewOpenAIProvider(OpenAISettings{URL: srv.URL}, &ModelSettings{
+		Default: ModelBase,
+		Mapping: map[Model]string{ModelBase: openai.GPT6Luna},
+	})
+	require.NoError(t, err)
+
+	req := ChatCompletionRequest{
+		ChatCompletionRequest: openai.ChatCompletionRequest{
+			Temperature: 1,
+			TopP:        0.9,
+			TopLogProbs: 2,
+			Messages:    []openai.ChatCompletionMessage{{Role: "user", Content: "hi"}},
+		},
+		Model: ModelBase,
+	}
+	stream, err := p.ChatCompletionStream(context.Background(), req)
+	require.NoError(t, err)
+	for range stream {
+	}
+
+	assert.Equal(t, true, gotBody["stream"])
+	assert.Equal(t, openai.GPT6Luna, gotBody["model"])
+	assert.NotContains(t, gotBody, "temperature")
+	assert.NotContains(t, gotBody, "top_p")
+	assert.NotContains(t, gotBody, "top_logprobs")
+}
