@@ -318,51 +318,51 @@ func TestModelToOpenAI(t *testing.T) {
 		{
 			input:    ModelBase,
 			settings: nil,
-			expected: openai.GPT4Dot1Mini,
+			expected: openai.GPT6Luna,
 		},
 		{
 			input:    ModelLarge,
 			settings: nil,
-			expected: openai.GPT4Dot1,
+			expected: openai.GPT6Luna,
 		},
 		{
 			input: ModelBase,
 			settings: &ModelSettings{
 				Mapping: map[Model]string{
-					ModelBase:  openai.GPT4Dot1Mini,
-					ModelLarge: openai.GPT4Dot1,
+					ModelBase:  openai.GPT6Luna,
+					ModelLarge: openai.GPT6Luna,
 				},
 			},
-			expected: openai.GPT4Dot1Mini,
+			expected: openai.GPT6Luna,
 		},
 		{
 			input: ModelLarge,
 			settings: &ModelSettings{
 				Mapping: map[Model]string{
-					ModelBase:  openai.GPT4Dot1Mini,
-					ModelLarge: openai.GPT4Dot1,
+					ModelBase:  openai.GPT6Luna,
+					ModelLarge: openai.GPT6Luna,
 				},
 			},
-			expected: openai.GPT4Dot1,
+			expected: openai.GPT6Luna,
 		},
 		{
 			input: ModelLarge,
 			settings: &ModelSettings{
 				Mapping: map[Model]string{
-					ModelBase: openai.GPT4Dot1Mini,
+					ModelBase: openai.GPT6Luna,
 				},
 			},
 			// Note: partial mapping provided, so we use the default model.
-			expected: openai.GPT4Dot1,
+			expected: openai.GPT6Luna,
 		},
 		{
 			input: ModelLarge,
 			settings: &ModelSettings{
 				Mapping: map[Model]string{
-					ModelLarge: openai.GPT4Dot1,
+					ModelLarge: openai.GPT6Luna,
 				},
 			},
-			expected: openai.GPT4Dot1,
+			expected: openai.GPT6Luna,
 		},
 	} {
 		t.Run(string(tt.input), func(t *testing.T) {
@@ -375,8 +375,8 @@ func TestModelToProvider_NilMappingDoesNotPanic(t *testing.T) {
 	// Settings with a default but no mapping, e.g. {"models": {"default": "large"}}.
 	settings := &ModelSettings{Default: Model(ModelLarge)}
 	assert.NotPanics(t, func() {
-		assert.Equal(t, openai.GPT4Dot1Mini, Model(ModelBase).toOpenAI(settings))
-		assert.Equal(t, openai.GPT4Dot1, Model("unknown").toOpenAI(settings))
+		assert.Equal(t, openai.GPT6Luna, Model(ModelBase).toOpenAI(settings))
+		assert.Equal(t, openai.GPT6Luna, Model("unknown").toOpenAI(settings))
 	})
 }
 
@@ -385,7 +385,7 @@ func TestModelToProvider_DoesNotMutateSettings(t *testing.T) {
 		Mapping: map[Model]string{ModelBase: "custom-base"},
 	}
 	assert.Equal(t, "custom-base", Model(ModelBase).toOpenAI(settings))
-	assert.Equal(t, openai.GPT4Dot1, Model(ModelLarge).toOpenAI(settings))
+	assert.Equal(t, openai.GPT6Luna, Model(ModelLarge).toOpenAI(settings))
 	assert.Equal(t, map[Model]string{ModelBase: "custom-base"}, settings.Mapping)
 	assert.Empty(t, settings.Default)
 }

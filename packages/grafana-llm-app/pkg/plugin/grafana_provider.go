@@ -61,6 +61,7 @@ func (p *grafanaProvider) ChatCompletion(ctx context.Context, req ChatCompletion
 	r := req.ChatCompletionRequest
 	r.Model = req.Model.toOpenAI(defaultModelSettings(ProviderTypeGrafana))
 
+	stripUnsupportedGPT6Params(&r)
 	ForceUserMessage(&r)
 
 	resp, err := p.oc.CreateChatCompletion(ctx, r)
@@ -75,6 +76,7 @@ func (p *grafanaProvider) ChatCompletionStream(ctx context.Context, req ChatComp
 	r := req.ChatCompletionRequest
 	r.Model = req.Model.toOpenAI(defaultModelSettings(ProviderTypeGrafana))
 
+	stripUnsupportedGPT6Params(&r)
 	ForceUserMessage(&r)
 
 	return streamOpenAIRequest(ctx, r, p.oc)

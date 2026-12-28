@@ -6,6 +6,8 @@ import { AppPluginMeta, GrafanaTheme2, KeyValue, PluginConfigPageProps, PluginMe
 import { FetchResponse, HealthCheckResult, getBackendSrv } from '@grafana/runtime';
 import { Alert, Button, LoadingPlaceholder, useStyles2 } from '@grafana/ui';
 
+import { openai } from '@grafana/llm';
+
 import { testIds } from '../testIds';
 import { ModelSettings } from './ModelConfig';
 import { ShowHealthCheckResult } from './HealthCheck';
@@ -67,10 +69,36 @@ export function getEffectiveProvider(settings: AppPluginSettings): ProviderType 
   return settings.openAI?.provider;
 }
 
+// Mirror the backend upgrade so the configuration UI displays the effective models.
+export function migrateLegacyOpenAIModelMapping(settings: AppPluginSettings): AppPluginSettings {
+  const models = settings.models;
+  const url = (settings.openAI?.url || 'https://api.openai.com').replace(/\/+$/, '');
+  if (
+    getEffectiveProvider(settings) !== 'openai' ||
+    settings.openAI?.provider === 'azure' ||
+    url !== 'https://api.openai.com' ||
+    !models?.mapping ||
+    models.mappingVersion ||
+    Object.keys(models.mapping).length !== 2 ||
+    models.mapping[openai.Model.BASE] !== 'gpt-4.1-mini' ||
+    models.mapping[openai.Model.LARGE] !== 'gpt-4.1'
+  ) {
+    return settings;
+  }
+  return {
+    ...settings,
+    models: {
+      ...models,
+      mappingVersion: 1,
+      mapping: { [openai.Model.BASE]: 'gpt-6-luna', [openai.Model.LARGE]: 'gpt-6-luna' },
+    },
+  };
+}
+
 export const AppConfig = ({ plugin }: AppConfigProps) => {
   const s = useStyles2(getStyles);
   const { enabled, pinned, jsonData, secureJsonFields } = plugin.meta;
-  const [settings, setSettings] = useState<AppPluginSettings>(jsonData ?? {});
+  const [settings, setSettings] = useState<AppPluginSettings>(() => migrateLegacyOpenAIModelMapping(jsonData ?? {}));
   const [newSecrets, setNewSecrets] = useState<Secrets>({});
   // Whether each secret is already configured in the plugin backend.
   const [configuredSecrets, setConfiguredSecrets] = useState<SecretsSet>(initialSecrets(secureJsonFields ?? {}));
@@ -131,6 +159,9 @@ export const AppConfig = ({ plugin }: AppConfigProps) => {
     const settingsToSave = {
       ...settings,
       provider: getEffectiveProvider(settings),
+      ...(settings.models && {
+        models: { ...settings.models, mappingVersion: settings.models.mappingVersion || 1 },
+      }),
     };
 
     try {
@@ -156,7 +187,7 @@ export const AppConfig = ({ plugin }: AppConfigProps) => {
             secureJsonData: {},
           });
           // Revert UI to original settings to match backend state
-          setSettings(originalSettings);
+          setSettings(migrateLegacyOpenAIModelMapping(originalSettings));
           setHealthCheck(healthCheckResult);
           setIsUpdating(false);
           return;
@@ -189,7 +220,7 @@ export const AppConfig = ({ plugin }: AppConfigProps) => {
           secureJsonData: {},
         });
         // Revert UI to original settings to match backend state
-        setSettings(originalSettings);
+        setSettings(migrateLegacyOpenAIModelMapping(originalSettings));
       } catch (rollbackError) {
         console.error('Failed to rollback settings:', rollbackError);
       }
@@ -304,6 +335,7 @@ export function gcomProvisionedPluginOverrides(data: Partial<PluginMeta<AppPlugi
     jsonData.models = {
       default: settings.models.default,
       mapping: settings.models.mapping,
+      ...(settings.models.mappingVersion !== undefined && { mappingVersion: settings.models.mappingVersion }),
     };
   }
 

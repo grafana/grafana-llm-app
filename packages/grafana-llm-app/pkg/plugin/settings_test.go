@@ -20,6 +20,42 @@ func TestLoadSettingsAzureAPIVersion(t *testing.T) {
 	}
 }
 
+func TestLoadSettingsLegacyOpenAIModelMapping(t *testing.T) {
+	const legacy = `"models":{"default":"large","mapping":{"base":"gpt-4.1-mini","large":"gpt-4.1"}}`
+	for _, tc := range []struct {
+		name, jsonData, base, large string
+		version                     int
+	}{
+		{"public OpenAI", `{"provider":"openai",` + legacy + `}`, "gpt-6-luna", "gpt-6-luna", 1},
+		{"deprecated provider", `{"openAI":{"provider":"openai"},` + legacy + `}`, "gpt-6-luna", "gpt-6-luna", 1},
+		{"custom endpoint", `{"provider":"openai","openAI":{"url":"https://example.com"},` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"custom provider", `{"provider":"custom",` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"Azure provider", `{"provider":"azure",` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"legacy Azure provider", `{"provider":"openai","openAI":{"provider":"azure"},` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"Anthropic provider", `{"provider":"anthropic",` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"Grafana provider", `{"provider":"grafana","llmGateway":{"url":"https://example.com"},` + legacy + `}`, "gpt-4.1-mini", "gpt-4.1", 0},
+		{"custom mapping", `{"provider":"openai","models":{"default":"large","mapping":{"base":"gpt-4.1-mini","large":"custom-model"}}}`, "gpt-4.1-mini", "custom-model", 0},
+		{"partial mapping", `{"provider":"openai","models":{"default":"large","mapping":{"large":"gpt-4.1"}}}`, "", "gpt-4.1", 0},
+		{"explicitly saved legacy pair", `{"provider":"openai","models":{"default":"large","mappingVersion":1,"mapping":{"base":"gpt-4.1-mini","large":"gpt-4.1"}}}`, "gpt-4.1-mini", "gpt-4.1", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings, err := loadSettings(backend.AppInstanceSettings{JSONData: []byte(tc.jsonData)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			models := settings.Models
+			if models.Default != ModelLarge || models.Mapping[ModelBase] != tc.base ||
+				models.Mapping[ModelLarge] != tc.large || models.MappingVersion != tc.version {
+				t.Fatalf("unexpected model settings: %+v", models)
+			}
+		})
+	}
+	settings, err := loadSettings(backend.AppInstanceSettings{JSONData: []byte(`{"provider":"openai"}`)})
+	if err != nil || settings.Models != nil {
+		t.Fatalf("expected unset models to remain unset, got %v, %v", settings, err)
+	}
+}
+
 func TestEmbeddingSettingLogic(t *testing.T) {
 
 	// Set up and run test cases
