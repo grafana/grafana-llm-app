@@ -107,7 +107,7 @@ func TestSavePluginSettings(t *testing.T) {
 		"jsonData": {
 			"provider": "openai",
 			"disabled": false,
-			"models": {"default": "base", "mapping": {"base": "gpt-4.1-mini", "ignored": 1}},
+			"models": {"default": "base", "mappingVersion": 1, "mapping": {"base": "gpt-4.1-mini", "ignored": 1}},
 			"openAI": {"url": "https://api.openai.com"},
 			"enableGrafanaManagedLLM": true,
 			"vector": {"enabled": true}
@@ -133,7 +133,7 @@ func TestSavePluginSettings(t *testing.T) {
 			"grafana-llm-app": {
 				"jsonData": {
 					"disabled": false,
-					"models": {"default": "base", "mapping": {"base": "gpt-4.1-mini"}},
+					"models": {"default": "base", "mappingVersion": 1, "mapping": {"base": "gpt-4.1-mini"}},
 					"provider": "openai"
 				},
 				"secureJsonData": {"openAIKey": "new-key"}

@@ -5,12 +5,55 @@ import { render, screen } from '@testing-library/react';
 import { testIds } from 'components/testIds';
 import React from 'react';
 import { of } from 'rxjs';
-import { AppConfig, AppConfigProps, updateAndSavePluginSettings } from './AppConfig';
+import {
+  AppConfig,
+  AppConfigProps,
+  AppPluginSettings,
+  migrateLegacyOpenAIModelMapping,
+  updateAndSavePluginSettings,
+} from './AppConfig';
 
 jest.mock('@grafana/runtime', () => ({
   ...jest.requireActual('@grafana/runtime'),
   getBackendSrv: jest.fn(),
 }));
+
+describe('legacy OpenAI model mapping', () => {
+  const legacy: AppPluginSettings = {
+    provider: 'openai',
+    models: {
+      default: openai.Model.LARGE,
+      mapping: { [openai.Model.BASE]: 'gpt-4.1-mini', [openai.Model.LARGE]: 'gpt-4.1' },
+    },
+  };
+
+  test('upgrades the former default pair without mutating stored settings', () => {
+    const migrated = migrateLegacyOpenAIModelMapping(legacy);
+    expect(migrated.models).toEqual({
+      default: openai.Model.LARGE,
+      mappingVersion: 1,
+      mapping: { [openai.Model.BASE]: 'gpt-6-luna', [openai.Model.LARGE]: 'gpt-6-luna' },
+    });
+    expect(legacy.models?.mapping[openai.Model.BASE]).toBe('gpt-4.1-mini');
+    expect(migrateLegacyOpenAIModelMapping(migrated)).toBe(migrated);
+    expect(
+      migrateLegacyOpenAIModelMapping({ ...legacy, provider: undefined, openAI: { provider: 'openai' } }).models
+    ).toEqual(migrated.models);
+  });
+
+  test.each<AppPluginSettings>([
+    { ...legacy, provider: 'custom' },
+    { ...legacy, provider: 'azure' },
+    { ...legacy, provider: 'anthropic' },
+    { ...legacy, openAI: { url: 'https://example.com' } },
+    { ...legacy, openAI: { provider: 'azure' } },
+    { ...legacy, models: { ...legacy.models!, mappingVersion: 1 } },
+    { ...legacy, models: { mapping: { [openai.Model.BASE]: 'gpt-4.1-mini' } } },
+    { ...legacy, models: { mapping: { [openai.Model.BASE]: 'gpt-4.1-mini', [openai.Model.LARGE]: 'custom' } } },
+  ])('preserves customized or versioned mappings (%j)', (settings) => {
+    expect(migrateLegacyOpenAIModelMapping(settings)).toBe(settings);
+  });
+});
 
 describe('Components/AppConfig', () => {
   let props: AppConfigProps;
@@ -73,7 +116,7 @@ describe('Components/AppConfig', () => {
       jsonData: {
         provider: 'openai' as const,
         disabled: false,
-        models: { default: openai.Model.BASE, mapping: { [openai.Model.BASE]: 'gpt-4.1-mini' } },
+        models: { default: openai.Model.BASE, mappingVersion: 1, mapping: { [openai.Model.BASE]: 'gpt-4.1-mini' } },
         openAI: { url: 'https://api.openai.com' },
         enableGrafanaManagedLLM: true,
       },
@@ -93,7 +136,7 @@ describe('Components/AppConfig', () => {
         jsonData: {
           provider: 'openai',
           disabled: false,
-          models: { default: openai.Model.BASE, mapping: { [openai.Model.BASE]: 'gpt-4.1-mini' } },
+          models: { default: openai.Model.BASE, mappingVersion: 1, mapping: { [openai.Model.BASE]: 'gpt-4.1-mini' } },
         },
         secureJsonData: { openAIKey: 'sk-new' },
       },

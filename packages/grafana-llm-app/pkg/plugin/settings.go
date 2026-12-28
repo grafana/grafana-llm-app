@@ -143,6 +143,9 @@ type ModelSettings struct {
 
 	// Mapping is mapping from our abstract model names to the provider's model names.
 	Mapping map[Model]string `json:"mapping"`
+
+	// MappingVersion distinguishes mappings saved after the legacy default migration.
+	MappingVersion int `json:"mappingVersion,omitempty"`
 }
 
 func (c ModelSettings) getModel(model Model) string {
@@ -173,6 +176,22 @@ func defaultModelSettings(provider ProviderType) *ModelSettings {
 			},
 		}
 	}
+}
+
+// migrateLegacyOpenAIModelMapping upgrades only the exact former default pair
+// on the public OpenAI endpoint. Versioned mappings may explicitly select it.
+func (s *Settings) migrateLegacyOpenAIModelMapping(provider ProviderType) {
+	if provider != ProviderTypeOpenAI || s.OpenAI.Provider == ProviderTypeAzure ||
+		strings.TrimRight(s.OpenAI.URL, "/") != "https://api.openai.com" {
+		return
+	}
+	models := s.Models
+	if models == nil || models.MappingVersion != 0 || len(models.Mapping) != 2 ||
+		models.Mapping[ModelBase] != openai.GPT4Dot1Mini || models.Mapping[ModelLarge] != openai.GPT4Dot1 {
+		return
+	}
+	models.Mapping = defaultModelSettings(ProviderTypeOpenAI).Mapping
+	models.MappingVersion = 1
 }
 
 // LLMGatewaySettings contains the configuration for the Grafana Managed Key LLM solution.
@@ -403,6 +422,7 @@ func loadSettings(appSettings backend.AppInstanceSettings) (*Settings, error) {
 	}
 
 	provider := settings.getEffectiveProvider()
+	settings.migrateLegacyOpenAIModelMapping(provider)
 
 	// Verify this is a known provider type
 	knownProvider := provider == ProviderTypeOpenAI ||

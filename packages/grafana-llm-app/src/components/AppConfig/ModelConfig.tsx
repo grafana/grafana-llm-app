@@ -10,6 +10,7 @@ export type ModelMapping = Partial<Record<openai.Model, string>>;
 export interface ModelSettings {
   default?: openai.Model;
   mapping: ModelMapping;
+  mappingVersion?: number;
 }
 
 export interface ModelMappingConfig {
@@ -57,6 +58,7 @@ const initModelSettings = (
   defaultModelMapping: ModelMappingConfig[]
 ): ModelSettings => {
   return {
+    ...settings,
     default: settings.default ?? DEFAULT_MODEL_ID,
     // If the settings are empty, set the default models
     // If the settings are not empty, filter out any models that are not in the default list

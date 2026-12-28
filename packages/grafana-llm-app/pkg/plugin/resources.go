@@ -339,6 +339,9 @@ func modelOverrides(raw any) map[string]any {
 	if modelDefault, ok := models["default"].(string); ok && modelDefault != "" {
 		overrides["default"] = modelDefault
 	}
+	if version, ok := models["mappingVersion"].(float64); ok && version == 1 {
+		overrides["mappingVersion"] = version
+	}
 	mapping, ok := models["mapping"].(map[string]any)
 	if !ok || len(mapping) == 0 {
 		if len(overrides) == 0 {
